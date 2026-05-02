@@ -1,0 +1,323 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_DEV_URL")
+}
+
+model User {
+  id           String       @id @default(auto()) @map("_id") @db.ObjectId
+  firstName    String?
+  lastName     String?
+  email        String       @unique
+  phoneNumber  String?
+  password     String
+  accountId    String?
+  customerId   String?
+  chargeEnable Boolean?     @default(false)
+  role         UserRoleEnum @default(USER)
+  status       UserStatus   @default(ACTIVE)
+  isDeleted    Boolean      @default(false)
+  registerType RegisterType
+
+  otp       String?
+  otpExpiry DateTime?
+
+  isEmailVerified               Boolean   @default(false)
+  emailVerificationToken        String?
+  emailVerificationTokenExpires DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  boat           Boat[]
+  booking        Booking[]
+  paymentMethod  PaymentMethod?
+  paymentUser    Payment[]      @relation("PaymentUser")
+  PaymentCaptian Payment[]      @relation("PaymentCaptain")
+
+  @@map("users")
+}
+
+model Boat {
+  id                   String         @id @default(auto()) @map("_id") @db.ObjectId
+  // relation with captain
+  userId               String         @db.ObjectId
+  captain              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingType          String
+  guests               Int
+  boatType             String
+  manufacturer         String
+  licenceImages        String[]       @default([])
+  acceptSharedCharters Boolean?       @default(true)
+  sharedBooking        Boolean?
+  boatLength           Int
+  modelYear            Int
+  description          String?
+  approvalStatus       ApprovalStatus
+  isDeleted            Boolean        @default(false)
+  facilities           String[]
+  gearAndCrew          String[]
+
+  // Group Charter Fields
+  charterTypes        String[] @default(["PRIVATE"])
+  groupCharterEnabled Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  fishing      Fishing[]
+  photos       BoatImages[]
+  videos       BoatVideos[]
+  meetingPoint MeetingPoint[]
+  descriptions Description[]
+  trips        Trips[]
+  booking      Booking[]
+
+  @@map("boats")
+}
+
+model BoatImages {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  boatId    String   @db.ObjectId
+  boat      Boat     @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  url       String
+  createdAt DateTime @default(now())
+
+  @@map("boatImages")
+}
+
+model BoatVideos {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  boatId    String   @db.ObjectId
+  boat      Boat     @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  url       String
+  createdAt DateTime @default(now())
+
+  @@map("boatVideos")
+}
+
+model Fishing {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  boatId           String   @db.ObjectId
+  boat             Boat     @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  species          String[]
+  fishingLocation  String[]
+  fishingTechnique String[]
+  policies         String[]
+  includedPrice    String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("fishing")
+}
+
+model MeetingPoint {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  boatId    String @db.ObjectId
+  boat      Boat   @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  street    String
+  city      String
+  country   String
+  postCode  String
+  location  Json
+  direction String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("meetingPoints")
+}
+
+model Description {
+  id                     String @id @default(auto()) @map("_id") @db.ObjectId
+  boatId                 String @db.ObjectId
+  listingTypeTitle       String
+  listingTypeDescription String
+  boat                   Boat   @relation(fields: [boatId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("descriptions")
+}
+
+model Trips {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  boatId           String   @db.ObjectId
+  boat             Boat     @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  tripName         String
+  description      String
+  duration         Int
+  tripDays         String[]
+  departureTime    String
+  price            Float
+  isDeleted        Boolean  @default(false)
+  species          String[]
+  fishingLocation  String[]
+  fishingTechnique String[]
+
+  // Group Charter Fields
+  tripType            TripType   @default(PRIVATE)
+  minParticipants     Int?
+  maxParticipants     Int?
+  currentParticipants Int        @default(0)
+  pricePerPerson      Float?
+  tripStatus          TripStatus @default(OPEN)
+  tripCategory        String?
+  includedItems       String[]   @default([])
+  meetingPoint        String?
+  scheduledDate       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  booking Booking[]
+
+  @@map("trips")
+}
+
+model Booking {
+  id            String        @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String        @db.ObjectId
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  boatId        String        @db.ObjectId
+  boat          Boat          @relation(fields: [boatId], references: [id], onDelete: Cascade)
+  tripId        String        @db.ObjectId
+  trip          Trips         @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  groupSize     Int?
+  payFirst      Float?        @default(0)
+  payDue        Float?        @default(0)
+  paymentStatus PaymentStatus
+  tripDate      DateTime
+  bookingType   BookingType
+  groupMemberId String?       @db.ObjectId
+  status        BookingStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  groupMember GroupMember? @relation(fields: [groupMemberId], references: [id], onDelete: Cascade)
+  payment     Payment[]
+
+  @@map("bookings")
+}
+
+model GroupMember {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  firstName     String
+  lastName      String
+  email         String
+  phoneNumber   String
+  fishingType   String?
+  targetSpecies String?
+  details       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  Booking       Booking[]
+
+  @@map("groupMember")
+}
+
+model PaymentMethod {
+  id             String  @id @default(auto()) @map("_id") @db.ObjectId
+  paymentMethod  String
+  cardNumber     String?
+  expireDate     String?
+  securityCode   String?
+  nameOfCard     String?
+  bollingCountry String?
+  zipCode        String?
+  userId         String  @unique @db.ObjectId
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("paymentMethods")
+}
+
+model Payment {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  amount        Float
+  transactionId String
+  receiptUrl    String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  userId String @db.ObjectId
+  user   User   @relation("PaymentUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  captainId String @db.ObjectId
+  captain   User   @relation("PaymentCaptain", fields: [captainId], references: [id], onDelete: Cascade)
+
+  bookingId String  @db.ObjectId
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+enum RegisterType {
+  EMAILPASS
+  GOOGLE
+  APPLE
+  FACEBOOK
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVE
+  DECLINE
+}
+
+enum BookingType {
+  PRIVATE
+  GROUP
+}
+
+enum UserRoleEnum {
+  USER
+  SUPERADMIN
+  ADMIN
+  CAPTAIN
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum BookingStatus {
+  PENDING
+  COMPLETE
+  CANCEL
+  UPCOMING
+}
+
+enum PaymentStatus {
+  PAID
+  UNPAID
+}
+
+enum TripType {
+  PRIVATE
+  GROUP
+  BOTH
+}
+
+enum TripStatus {
+  OPEN
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  FULL
+}
